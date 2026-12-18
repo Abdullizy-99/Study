@@ -54,14 +54,14 @@ export function AccountSecurityCard({ events }: { events: LoginEvent[] }) {
         ) : (
           <ul className="divide-y rounded-lg border">
             {events.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3.5 py-2.5 text-sm">
                 <span className="flex items-center gap-2">
                   <MonitorSmartphone className="h-4 w-4 shrink-0 text-muted-foreground" />
                   {summarizeUserAgent(e.user_agent)}
                 </span>
                 <span className="text-right text-muted-foreground">
                   {formatWhen(e.created_at)}
-                  {e.ip && <span className="ml-2 font-mono text-xs">{e.ip}</span>}
+                  {e.ip && <span className="ml-2 break-all font-mono text-xs">{e.ip}</span>}
                 </span>
               </li>
             ))}

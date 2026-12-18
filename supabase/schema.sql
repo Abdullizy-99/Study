@@ -83,8 +83,13 @@ create table if not exists public.student_ai_keys (
 --    re-opened) it most recently holds the current token, and any other tab polling with an
 --    older token sees it no longer matches and locks itself until the person chooses to
 --    continue there instead. leave_count counts how many times the page was left (another
---    tab, another app, the browser minimized) - reaching MAX_LEAVES (10, in
---    src/lib/questions.ts) submits the test automatically, the same as the timer running out.
+--    tab, another app, the browser minimized) - reaching MAX_LEAVES (in src/lib/questions.ts)
+--    submits the test automatically, the same as the timer running out.
+--
+--    source_notes is the same (already-trimmed) notes text the questions were written from,
+--    kept so "Redo with new questions" (src/app/api/practice/redo/route.ts) can ask the AI for
+--    a fresh set from the same material without the student re-uploading anything. Null on any
+--    test made before this existed - redo is simply unavailable for those.
 -- ---------------------------------------------------------------------------------------
 create table if not exists public.practice_sets (
   id                   uuid primary key default gen_random_uuid(),
@@ -100,6 +105,7 @@ create table if not exists public.practice_sets (
   submitted_at         timestamptz,
   score                numeric,
   max_score            numeric,
+  source_notes         text,
   created_at           timestamptz not null default now()
 );
 create index if not exists practice_sets_account_idx on public.practice_sets (account_id, created_at desc);
@@ -108,6 +114,7 @@ create index if not exists practice_sets_account_idx on public.practice_sets (ac
 alter table public.practice_sets add column if not exists session_token text;
 alter table public.practice_sets add column if not exists session_claimed_at timestamptz;
 alter table public.practice_sets add column if not exists leave_count int not null default 0;
+alter table public.practice_sets add column if not exists source_notes text;
 alter table public.practice_sets alter column started_at drop not null;
 alter table public.practice_sets alter column status set default 'pending';
 alter table public.practice_sets drop constraint if exists practice_sets_status_check;
@@ -172,7 +179,8 @@ alter table public.student_accounts  enable row level security;
 alter table public.student_ai_keys   enable row level security;
 alter table public.practice_sets     enable row level security;
 alter table public.practice_questions enable row level security;
+alter table public.login_events      enable row level security;
 
-grant all on public.student_accounts, public.student_ai_keys, public.practice_sets, public.practice_questions to service_role;
+grant all on public.student_accounts, public.student_ai_keys, public.practice_sets, public.practice_questions, public.login_events to service_role;
 revoke all on function public.increment_practice_leave(uuid) from public, anon, authenticated;
 grant execute on function public.increment_practice_leave(uuid) to service_role;

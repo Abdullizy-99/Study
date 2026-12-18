@@ -2,16 +2,28 @@
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 
+const RECHECK_WHEN_OK_MS = 20000;
+const RECHECK_WHEN_FAILING_MS = 4000;
+const FETCH_TIMEOUT_MS = 8000;
+// Require two misses in a row before actually showing the banner. A single slow or odd
+// response is just as likely to be a one-off blip as a real outage, and a bright red "you're
+// offline" banner shown while the connection is actually fine is worse than being a few
+// seconds slower to notice a real one.
+const MISSES_BEFORE_OFFLINE = 2;
+
 /**
- * A full-width red banner that shows up the moment the browser reports no network connection,
- * and disappears the moment it's back - nothing to dismiss, it just tracks the real state.
- * Sits in the root layout so it shows on every page, including mid-practice-test, which is
- * exactly when losing the connection matters most.
+ * A full-width red banner that shows up once the connection genuinely looks gone, and
+ * disappears the moment it's back - nothing to dismiss, it just tracks the real state. Sits in
+ * the root layout so it shows on every page, including mid-practice-test, which is exactly
+ * when losing the connection matters most.
  *
- * navigator.onLine only reflects the OS/browser's own idea of "connected to a network", not
- * "the internet actually works" (Wi-Fi with no internet still reports online), so this also
- * does a real same-origin fetch whenever the browser claims to be online, and only then clears
- * the banner - that fetch is what actually proves the connection works, not just the event.
+ * navigator.onLine / the browser's own "offline" event is trusted immediately - it reliably
+ * reflects real things like airplane mode or a pulled cable. On top of that, a background
+ * same-origin request acts as a backstop for the rarer case navigator.onLine can't see (Wi-Fi
+ * connected but no real internet): what matters there is only whether a response comes back AT
+ * ALL, not what status it carries, since even a server error still proves the network works -
+ * and it has to miss twice in a row before the banner shows, specifically to avoid a false
+ * alarm from one slow or unlucky request.
  */
 export function OfflineBanner() {
   const [offline, setOffline] = useState(false);
@@ -19,32 +31,54 @@ export function OfflineBanner() {
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let misses = 0;
 
-    // A HEAD request for the page itself: same-origin, no server logic, nothing to parse -
-    // just "did a response come back at all". Used both right after the browser says it's back
-    // online, and on a slow retry loop while we still think we're offline (in case the
-    // "online" event itself never fires, which happens).
-    async function reallyOnline() {
+    // Manual AbortController + setTimeout instead of AbortSignal.timeout(), which isn't
+    // available in every browser - where it's missing, calling it throws immediately and
+    // every single check would fail closed, showing "offline" permanently regardless of the
+    // real connection. This works everywhere fetch itself does.
+    async function serverReachable(): Promise<boolean> {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
       try {
-        const res = await fetch(location.pathname, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) });
-        return res.ok || (res.status >= 200 && res.status < 500);
+        // Any response at all, any status, proves the request reached the network - a 404 or
+        // even a 500 still got there and back, so neither counts as "offline".
+        await fetch(location.href, { method: "HEAD", cache: "no-store", signal: controller.signal });
+        return true;
       } catch {
         return false;
+      } finally {
+        clearTimeout(timeout);
       }
     }
 
     async function recheck() {
       if (cancelled) return;
-      const ok = navigator.onLine && (await reallyOnline());
+      if (!navigator.onLine) {
+        misses = 0;
+        setOffline(true);
+        timer = setTimeout(recheck, RECHECK_WHEN_FAILING_MS);
+        return;
+      }
+      const reached = await serverReachable();
       if (cancelled) return;
-      setOffline(!ok);
-      timer = setTimeout(recheck, ok ? 15000 : 4000);
+      if (reached) {
+        misses = 0;
+        setOffline(false);
+        timer = setTimeout(recheck, RECHECK_WHEN_OK_MS);
+      } else {
+        misses += 1;
+        if (misses >= MISSES_BEFORE_OFFLINE) setOffline(true);
+        timer = setTimeout(recheck, RECHECK_WHEN_FAILING_MS);
+      }
     }
 
     function handleOffline() {
+      misses = 0;
       setOffline(true);
     }
     function handleOnline() {
+      misses = 0;
       recheck();
     }
 

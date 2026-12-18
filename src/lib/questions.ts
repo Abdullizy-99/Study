@@ -13,8 +13,12 @@ const MIN_TOTAL_MINUTES = 5;
  * src/app/practice/actions.ts (reportLeave). A plain constant, not something the AI decides.
  * Every place that tells the student this number (the "before you start" guidance, the
  * runner's own header) imports it from here instead of repeating the literal number, so what's
- * shown can never drift from what's actually enforced. */
-export const MAX_LEAVES = 10;
+ * shown can never drift from what's actually enforced.
+ *
+ * Kept deliberately low (not a generous "10 tab-switches allowed" cushion): the whole point of
+ * this limit is to make leaving the page to look an answer up somewhere else a real risk, not
+ * a free action a student can do nine times over with no consequence. */
+export const MAX_LEAVES = 3;
 
 /** How long a practice test's timer runs for, worked out from what was asked for - never by the AI. */
 export function estimateMinutes(counts: Partial<Record<QuestionType, number>>): number {

@@ -29,7 +29,7 @@ export default async function PracticePage() {
           title="Practice"
           description="Tests you made for yourself from your own notes - using your own AI keys."
           action={
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
                 <Link href="/practice/keys">
                   <Settings2 /> Connect your AI

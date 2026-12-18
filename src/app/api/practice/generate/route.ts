@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { GeminiError, writeQuestions } from "@/lib/gemini";
-import { cleanQuestion, estimateMinutes, QUESTION_TYPES } from "@/lib/questions";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { GeneratePracticeError, generatePracticeSet } from "@/lib/generate-practice";
+import { QUESTION_TYPES } from "@/lib/questions";
 import { currentStudent } from "@/lib/student-auth";
 import { countKeys, getKeyStatus, getStudentKeys } from "@/lib/student-ai-keys";
 import type { QuestionType } from "@/lib/mock-data";
@@ -57,38 +56,18 @@ export async function POST(req: Request) {
 
   try {
     const keys = await getStudentKeys(student.id);
-    const generated = await writeQuestions(notes, counts, [], keys);
-    const rows = generated.map(cleanQuestion).filter((q): q is NonNullable<ReturnType<typeof cleanQuestion>> => q !== null);
-    if (rows.length === 0) return fail("Your AI did not return any usable questions. Try again.", 502);
-
-    rows.sort((a, b) => QUESTION_TYPES.indexOf(a.type) - QUESTION_TYPES.indexOf(b.type));
-
-    const admin = createAdminClient();
-    const { data: set, error: setError } = await admin
-      .from("practice_sets")
-      .insert({
-        account_id: student.id,
-        title,
-        subject: (body.subject ?? "").trim().slice(0, 80) || null,
-        time_limit_minutes: estimateMinutes(counts),
-      })
-      .select("id")
-      .single();
-    if (setError || !set) {
-      console.error("practice_sets insert failed", setError);
-      return fail("Could not save the practice test. Make sure supabase/student_practice.sql has been run.", 500);
-    }
-
-    const { error: qError } = await admin.from("practice_questions").insert(rows.map((q, i) => ({ practice_set_id: set.id, position: i + 1, ...q })));
-    if (qError) {
-      console.error("practice_questions insert failed", qError);
-      await admin.from("practice_sets").delete().eq("id", set.id);
-      return fail("Could not save the questions.", 500);
-    }
-
-    return NextResponse.json({ practiceId: set.id, count: rows.length });
+    const result = await generatePracticeSet({
+      accountId: student.id,
+      title,
+      subject: (body.subject ?? "").trim().slice(0, 80) || null,
+      notes,
+      counts,
+      avoid: [],
+      keys,
+    });
+    return NextResponse.json(result);
   } catch (e) {
-    if (e instanceof GeminiError) return fail(e.message, e.status >= 400 && e.status < 600 ? e.status : 500);
+    if (e instanceof GeneratePracticeError) return fail(e.message, e.status);
     console.error("practice generate failed", e);
     return fail("Something went wrong while writing the questions.", 500);
   }

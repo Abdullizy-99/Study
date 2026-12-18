@@ -18,8 +18,8 @@ const CHECK_EVERY_MS = 8000;
 /** Timed and single-session, but otherwise hands-off: no copy/paste blocking, since the
  * student is only testing themselves. Two things ARE watched while a test is "ready":
  * whether it gets opened in a second tab or browser (session_token in the database), and
- * how many times this tab is left (visibility/leave_count) - 10 leaves submits it the same
- * way the timer running out does. */
+ * how many times this tab is left (visibility/leave_count) - MAX_LEAVES leaves submits it the
+ * same way the timer running out does. */
 export function PracticeRunner({
   practiceId,
   title,

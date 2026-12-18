@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Battery, CheckCircle2, ChevronDown, Clock, EyeOff, ListChecks, Plus, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Battery, CheckCircle2, ChevronDown, Clock, Download, EyeOff, FileText, ListChecks, Plus, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PracticeHeader } from "@/components/practice-header";
 import { PracticeRunner } from "@/components/practice-runner";
+import { RedoPracticeButton } from "@/components/redo-practice-button";
+import { ResultCardDownload } from "@/components/result-card-download";
 import { StartPracticeButton } from "@/components/start-practice-button";
 import { isCorrect } from "@/lib/marking";
 import { questionTypeLabels, type QuestionType } from "@/lib/mock-data";
@@ -51,8 +53,10 @@ type SetRow = {
   status: "pending" | "ready" | "submitted";
   time_limit_minutes: number;
   started_at: string | null;
+  submitted_at: string | null;
   score: number | null;
   max_score: number | null;
+  source_notes: string | null;
 };
 type QuestionRow = {
   id: string;
@@ -75,7 +79,7 @@ export default async function PracticeSetPage({ params }: { params: { id: string
   const admin = createAdminClient();
   const { data: setData, error: setError } = await admin
     .from("practice_sets")
-    .select("id, account_id, title, subject, status, time_limit_minutes, started_at, score, max_score")
+    .select("id, account_id, title, subject, status, time_limit_minutes, started_at, submitted_at, score, max_score, source_notes")
     .eq("id", params.id)
     .maybeSingle();
   if (setError) {
@@ -171,6 +175,7 @@ export default async function PracticeSetPage({ params }: { params: { id: string
   const max = Number(set.max_score ?? 0);
   const pct = max ? Math.round((score / max) * 100) : 0;
   const note = pct >= 80 ? "Strong result." : pct >= 50 ? "A solid start - some gaps to close." : "Worth another pass once you've reviewed this.";
+  const dateLabel = new Date((set.submitted_at as string) ?? Date.now()).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 
   return (
     <div className="min-h-screen">
@@ -194,6 +199,43 @@ export default async function PracticeSetPage({ params }: { params: { id: string
               </p>
               <p className="text-sm font-medium text-muted-foreground">{pct}%</p>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mt-6">
+          <CardContent className="space-y-4 p-5 sm:p-6">
+            <div>
+              <h2 className="font-semibold">Download</h2>
+              <p className="text-sm text-muted-foreground">A copy of your result and your full set of answers, in whichever format you need.</p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <ResultCardDownload studentName={student.full_name} title={set.title} subject={set.subject} score={score} maxScore={max} percent={pct} dateLabel={dateLabel} />
+              <Button variant="outline" asChild>
+                <a href={`/api/practice/${set.id}/export?format=pdf`}>
+                  <Download /> PDF
+                </a>
+              </Button>
+              <Button variant="outline" asChild>
+                <a href={`/api/practice/${set.id}/export?format=docx`}>
+                  <Download /> Word (.docx)
+                </a>
+              </Button>
+              <Button variant="outline" asChild>
+                <a href={`/api/practice/${set.id}/export?format=txt`}>
+                  <FileText /> Text (.txt)
+                </a>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mt-6">
+          <CardContent className="space-y-3 p-5 sm:p-6">
+            <div>
+              <h2 className="font-semibold">Want more practice on this?</h2>
+              <p className="text-sm text-muted-foreground">Writes a brand new set of questions from the same notes - not the same test again, so there&apos;s nothing to just remember from last time.</p>
+            </div>
+            <RedoPracticeButton practiceId={set.id} canRedo={Boolean(set.source_notes)} />
           </CardContent>
         </Card>
 
