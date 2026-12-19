@@ -29,13 +29,13 @@ export default async function PracticePage() {
           title="Practice"
           description="Tests you made for yourself from your own notes - using your own AI keys."
           action={
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <Button asChild variant="outline" className="w-full sm:w-auto">
                 <Link href="/practice/keys">
                   <Settings2 /> Connect your AI
                 </Link>
               </Button>
-              <Button asChild>
+              <Button asChild className="w-full sm:w-auto">
                 <Link href="/practice/new">
                   <Plus /> New practice test
                 </Link>
@@ -49,7 +49,7 @@ export default async function PracticePage() {
             <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
               <FileQuestion className="h-9 w-9 text-primary" />
               <p className="font-semibold">No practice tests yet</p>
-              <p className="max-w-sm text-sm text-muted-foreground">Upload your notes and make your first one. Questions come first, answers only once you finish.</p>
+              <p className="w-full max-w-sm text-sm text-muted-foreground">Upload your notes and make your first one. Questions come first, answers only once you finish.</p>
               <Button asChild className="mt-2">
                 <Link href="/practice/new">
                   <Plus /> New practice test

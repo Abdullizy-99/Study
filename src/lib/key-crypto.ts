@@ -6,7 +6,10 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypt
 function encKey() {
   const secret = process.env.KEY_ENCRYPTION_SECRET;
   if (!secret || secret.startsWith("YOUR-")) {
-    throw new Error("KEY_ENCRYPTION_SECRET is missing. Add any long random string to .env.local and restart the dev server.");
+    // Local dev: add it to .env.local and restart. Deployed (Vercel etc.): environment
+    // variables are set per-project in the host's own dashboard, not read from .env.local -
+    // a variable only present in .env.local is invisible to a deployed build.
+    throw new Error("KEY_ENCRYPTION_SECRET is missing. Add any long random string as an environment variable (in .env.local for local dev, or in your host's dashboard for a deployed site) and redeploy/restart.");
   }
   return createHash("sha256").update(secret).digest();
 }

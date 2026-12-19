@@ -77,7 +77,7 @@ export function PracticeForm() {
   }
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.5fr]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_1.5fr]">
       <Card>
         <CardHeader>
           <CardTitle>1. Upload your material</CardTitle>

@@ -198,7 +198,7 @@ export function PracticeRunner({
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[1fr_300px]">
+      <main className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[1fr_300px]">
         <Card>
           <CardContent className="space-y-6 p-5 sm:p-8">
             <div className="space-y-3">

@@ -46,13 +46,24 @@ export async function getStudentKeys(accountId: string): Promise<AIKeys> {
  * replacing one key doesn't wipe the others. */
 export async function saveStudentKeys(accountId: string, input: { gemini?: string; groq?: string; openrouter?: string }): Promise<{ error?: string }> {
   const update: Record<string, unknown> = { account_id: accountId, updated_at: new Date().toISOString() };
-  if (input.gemini?.trim()) update.gemini_key_enc = encryptSecret(input.gemini.trim());
-  if (input.groq?.trim()) update.groq_key_enc = encryptSecret(input.groq.trim());
-  if (input.openrouter?.trim()) update.openrouter_key_enc = encryptSecret(input.openrouter.trim());
+  try {
+    if (input.gemini?.trim()) update.gemini_key_enc = encryptSecret(input.gemini.trim());
+    if (input.groq?.trim()) update.groq_key_enc = encryptSecret(input.groq.trim());
+    if (input.openrouter?.trim()) update.openrouter_key_enc = encryptSecret(input.openrouter.trim());
+  } catch (e) {
+    // encryptSecret throws if KEY_ENCRYPTION_SECRET isn't set - without this try/catch that
+    // was an unhandled exception, which Next.js turns into a generic crash page instead of a
+    // message that actually says what's wrong.
+    console.error("saveStudentKeys: encryption failed", e);
+    return { error: e instanceof Error ? e.message : "Could not encrypt your keys. Check KEY_ENCRYPTION_SECRET is set." };
+  }
   if (Object.keys(update).length <= 2) return {}; // nothing non-empty was given
   const { error } = await createAdminClient().from("student_ai_keys").upsert(update, { onConflict: "account_id" });
-  if (error) console.error("saveStudentKeys failed", error);
-  return { error: error ? "Could not save your keys. Make sure supabase/student_practice.sql has been run." : undefined };
+  if (error) {
+    console.error("saveStudentKeys failed", error);
+    return { error: `Could not save your keys (database said: ${error.message}). Make sure supabase/schema.sql has been run in your Supabase project.` };
+  }
+  return {};
 }
 
 /** Removes one saved key (set it back to "not saved"). */
