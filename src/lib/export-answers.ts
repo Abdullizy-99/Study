@@ -2,8 +2,14 @@
 // Pure formatting - the API route (api/practice/[id]/export/route.ts) does the database read,
 // the ownership check, and the actual HTTP response; this file only knows how to lay the same
 // content out three different ways.
+//
+// PDF uses pdf-lib rather than the more common pdfkit: pdfkit reads its standard-font metrics
+// from .afm files on disk at runtime, and that file read does not survive Next.js's webpack
+// bundling on Vercel - it crashes the production build itself (an ERR_INVALID_ARG_TYPE from
+// deep inside a bundled file path), not just a flaky runtime request. pdf-lib's standard fonts
+// are plain data baked into the library's JS, so there is nothing to read from disk at all.
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
-import PDFDocument from "pdfkit";
+import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
 
 export type ExportQuestion = {
   index: number;
@@ -56,36 +62,72 @@ export function buildTxt(data: ExportData): string {
   return lines.join("\n");
 }
 
-export function buildPdfBuffer(data: ExportData): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 50 });
-    const chunks: Buffer[] = [];
-    doc.on("data", (c: Buffer) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
+const PAGE_W = 595.28; // A4 in points
+const PAGE_H = 841.89;
+const MARGIN = 50;
+const MAX_TEXT_WIDTH = PAGE_W - MARGIN * 2;
 
-    doc.font("Helvetica-Bold").fontSize(20).text(data.title);
-    if (data.subject) doc.font("Helvetica").fontSize(12).fillColor("#555555").text(data.subject);
-    doc.moveDown(0.5);
-    doc.fillColor("#000000").font("Helvetica").fontSize(11).text(`${data.studentName} - ${data.dateLabel}`);
-    doc.font("Helvetica-Bold").fontSize(15).text(`Score: ${data.score} / ${data.maxScore} (${data.percent}%)`);
-    doc.moveDown();
-    doc.moveTo(doc.x, doc.y).lineTo(doc.page.width - doc.page.margins.right, doc.y).strokeColor("#dddddd").stroke();
-    doc.moveDown();
-
-    for (const q of data.questions) {
-      if (doc.y > doc.page.height - 150) doc.addPage();
-      doc.font("Helvetica-Bold").fontSize(12).text(`Question ${q.index}. ${q.typeLabel} - ${q.awardedMarks}/${q.marks} marks`);
-      doc.font("Helvetica").fontSize(11).text(q.text);
-      doc.moveDown(0.3);
-      for (const l of answerLines(q)) {
-        doc.font("Helvetica-Bold").fontSize(10.5).text(`${l.label}: `, { continued: true }).font("Helvetica").text(l.value);
-      }
-      doc.moveDown();
+/** Breaks text into lines that each fit MAX_TEXT_WIDTH at this font/size - pdf-lib draws one
+ * line per call and does no wrapping of its own, unlike pdfkit's .text(). */
+function wrapLines(font: PDFFont, text: string, size: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [""];
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && font.widthOfTextAtSize(candidate, size) > MAX_TEXT_WIDTH) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
     }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
 
-    doc.end();
-  });
+export async function buildPdfBuffer(data: ExportData): Promise<Buffer> {
+  const pdf = await PDFDocument.create();
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const gray = rgb(0.33, 0.33, 0.33);
+  const black = rgb(0, 0, 0);
+
+  let page: PDFPage = pdf.addPage([PAGE_W, PAGE_H]);
+  let y = PAGE_H - MARGIN;
+
+  function newPage() {
+    page = pdf.addPage([PAGE_W, PAGE_H]);
+    y = PAGE_H - MARGIN;
+  }
+
+  function paragraph(text: string, font: PDFFont, size: number, color = black, gapAfter = 5) {
+    for (const line of wrapLines(font, text, size)) {
+      if (y - size < MARGIN) newPage();
+      page.drawText(line, { x: MARGIN, y, size, font, color });
+      y -= size + gapAfter;
+    }
+  }
+
+  paragraph(data.title, bold, 20, black, 8);
+  if (data.subject) paragraph(data.subject, regular, 12, gray, 8);
+  paragraph(`${data.studentName} - ${data.dateLabel}`, regular, 11, black, 10);
+  paragraph(`Score: ${data.score} / ${data.maxScore} (${data.percent}%)`, bold, 15, black, 18);
+
+  for (const q of data.questions) {
+    if (y < MARGIN + 120) newPage();
+    paragraph(`Question ${q.index}. ${q.typeLabel} - ${q.awardedMarks}/${q.marks} marks`, bold, 12, black, 6);
+    paragraph(q.text, regular, 11, black, 8);
+    for (const l of answerLines(q)) {
+      paragraph(l.label, bold, 10.5, black, 2);
+      paragraph(l.value, regular, 10.5, black, 8);
+    }
+    y -= 10;
+  }
+
+  const bytes = await pdf.save();
+  return Buffer.from(bytes);
 }
 
 export async function buildDocxBuffer(data: ExportData): Promise<Buffer> {
