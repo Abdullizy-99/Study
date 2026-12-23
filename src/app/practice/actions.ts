@@ -1,11 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { askAIText } from "@/lib/gemini";
-import { markRows, type MarkInput } from "@/lib/marking";
-import { MAX_LEAVES } from "@/lib/questions";
+import { isCorrect, markRows, type MarkInput } from "@/lib/marking";
+import { MAX_LEAVES, estimateMinutes } from "@/lib/questions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentStudent } from "@/lib/student-auth";
 import { getStudentKeys } from "@/lib/student-ai-keys";
+import type { QuestionType } from "@/lib/mock-data";
 
 type Result = { error?: string };
 type Graded = { question_id: string; awarded_marks: number | null; needs_review: boolean; ai_feedback?: string };
@@ -162,6 +163,86 @@ export async function submitPractice(practiceId: string, answers: Record<string,
   revalidatePath(`/practice/${practiceId}`);
   revalidatePath("/practice");
   return { score, max };
+}
+
+/** "Practice just what I missed": a fresh attempt built only from the questions answered wrong
+ * or left blank last time - the companion to "Redo with new questions" (api/practice/redo),
+ * which writes a whole new set instead. This one reuses the exact same questions, so it's
+ * instant and needs no AI call. Lands as a normal 'pending' test, so it goes through the usual
+ * "before you start" screen like any other. */
+export async function practiceMissed(oldPracticeId: string): Promise<Result & { practiceId?: string }> {
+  const o = await ownSet(oldPracticeId);
+  if ("error" in o) return { error: o.error };
+  if (o.set.status !== "submitted") return { error: "Finish this test first." };
+
+  const { data: setRow, error: setErr } = await o.admin.from("practice_sets").select("title, subject, source_notes").eq("id", oldPracticeId).single();
+  if (setErr || !setRow) {
+    console.error("practiceMissed: practice_sets lookup failed", setErr);
+    return { error: "Could not load the original test." };
+  }
+
+  const { data: qData, error: qError } = await o.admin
+    .from("practice_questions")
+    .select("type, text, options, correct_answer, marking_guide, marks, answer_text, awarded_marks")
+    .eq("practice_set_id", oldPracticeId)
+    .order("position");
+  if (qError) {
+    console.error("practiceMissed: practice_questions lookup failed", qError);
+    return { error: `Could not load the original questions (database said: ${qError.message}).` };
+  }
+  type OldQuestion = {
+    type: string;
+    text: string;
+    options: unknown;
+    correct_answer: string | null;
+    marking_guide: string | null;
+    marks: number;
+    answer_text: string | null;
+    awarded_marks: number | null;
+  };
+  const questions = (qData ?? []) as OldQuestion[];
+
+  const missed = questions.filter((q) => {
+    const given = (q.answer_text ?? "").trim();
+    if (!given) return true; // left blank counts as missed
+    if (q.type === "theory") return Number(q.awarded_marks ?? 0) < q.marks; // anything less than full credit
+    return !(q.correct_answer && isCorrect(given, q.correct_answer));
+  });
+  if (missed.length === 0) return { error: "Everything here was already right - nothing to practice again!" };
+
+  const counts: Partial<Record<QuestionType, number>> = {};
+  for (const q of missed) counts[q.type as QuestionType] = (counts[q.type as QuestionType] ?? 0) + 1;
+
+  const title = (setRow.title as string).startsWith("Review: ") ? (setRow.title as string) : `Review: ${setRow.title}`;
+  const { data: newSet, error: insertSetErr } = await o.admin
+    .from("practice_sets")
+    .insert({ account_id: o.student.id, title, subject: setRow.subject, time_limit_minutes: estimateMinutes(counts), source_notes: setRow.source_notes })
+    .select("id")
+    .single();
+  if (insertSetErr || !newSet) {
+    console.error("practiceMissed: practice_sets insert failed", insertSetErr);
+    return { error: "Could not create the review test." };
+  }
+
+  const rows = missed.map((q, i) => ({
+    practice_set_id: newSet.id,
+    position: i + 1,
+    type: q.type,
+    text: q.text,
+    options: q.options,
+    correct_answer: q.correct_answer,
+    marking_guide: q.marking_guide,
+    marks: q.marks,
+  }));
+  const { error: insertQErr } = await o.admin.from("practice_questions").insert(rows);
+  if (insertQErr) {
+    console.error("practiceMissed: practice_questions insert failed", insertQErr);
+    await o.admin.from("practice_sets").delete().eq("id", newSet.id);
+    return { error: "Could not save the review questions." };
+  }
+
+  revalidatePath("/practice");
+  return { practiceId: newSet.id as string };
 }
 
 /** Removes a practice test from the list (its questions go with it). */

@@ -8,7 +8,7 @@ export const MIN_KEYS = 2;
 /** Every /practice page needs a logged-in student first. */
 export async function requireStudent() {
   const student = await currentStudent();
-  if (!student) redirect("/");
+  if (!student) redirect("/login");
   return student;
 }
 

@@ -68,7 +68,7 @@ export async function loginStudent(serialRaw: string, password: string): Promise
 
 export async function logoutStudent() {
   endSession();
-  redirect("/");
+  redirect("/login");
 }
 
 /** There's no email on file, so this proves identity with full name + serial number instead

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PracticeHeader } from "@/components/practice-header";
+import { PracticeMissedButton } from "@/components/practice-missed-button";
 import { PracticeRunner } from "@/components/practice-runner";
 import { RedoPracticeButton } from "@/components/redo-practice-button";
 import { ResultCardDownload } from "@/components/result-card-download";
@@ -230,12 +231,18 @@ export default async function PracticeSetPage({ params }: { params: { id: string
         </Card>
 
         <Card className="mt-6">
-          <CardContent className="space-y-3 p-5 sm:p-6">
+          <CardContent className="space-y-4 p-5 sm:p-6">
             <div>
               <h2 className="font-semibold">Want more practice on this?</h2>
-              <p className="text-sm text-muted-foreground">Writes a brand new set of questions from the same notes - not the same test again, so there&apos;s nothing to just remember from last time.</p>
             </div>
-            <RedoPracticeButton practiceId={set.id} canRedo={Boolean(set.source_notes)} />
+            <div className="space-y-2 border-b pb-4">
+              <p className="text-sm text-muted-foreground">Only the questions you got wrong or skipped, as a short focused test - ready instantly, no AI needed.</p>
+              <PracticeMissedButton practiceId={set.id} />
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">Or a whole new set of questions from the same notes - not the same test again, so there&apos;s nothing to just remember from last time.</p>
+              <RedoPracticeButton practiceId={set.id} canRedo={Boolean(set.source_notes)} />
+            </div>
           </CardContent>
         </Card>
 

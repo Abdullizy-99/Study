@@ -71,7 +71,7 @@ export function StudentRegisterForm({ next }: { next?: string }) {
       </p>
       <p className="text-center text-sm text-muted-foreground">
         Already have a serial number?{" "}
-        <Link href="/" className="font-semibold text-primary hover:underline">
+        <Link href="/login" className="font-semibold text-primary hover:underline">
           Log in
         </Link>
       </p>

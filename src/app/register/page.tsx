@@ -23,7 +23,7 @@ export default function RegisterPage({ searchParams }: { searchParams: { next?: 
             </CardContent>
           </Card>
           <p className="mt-6 text-center text-sm">
-            <Link href={next ?? "/"} className="font-semibold text-primary hover:underline">
+            <Link href={next ?? "/login"} className="font-semibold text-primary hover:underline">
               Back to log in
             </Link>
           </p>

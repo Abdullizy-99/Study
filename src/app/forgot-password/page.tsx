@@ -24,7 +24,7 @@ export default function ForgotPasswordPage() {
             </CardContent>
           </Card>
           <p className="mt-6 text-center text-sm">
-            <Link href="/" className="font-semibold text-primary hover:underline">
+            <Link href="/login" className="font-semibold text-primary hover:underline">
               Back to log in
             </Link>
           </p>

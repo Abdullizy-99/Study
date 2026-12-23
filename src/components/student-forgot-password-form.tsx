@@ -51,7 +51,7 @@ export function StudentForgotPasswordForm() {
         <p className="text-sm text-muted-foreground">
           This also signs out any device that was still logged in with the old password. Log back in with your serial number and the new password.
         </p>
-        <Button size="lg" className="w-full" onClick={() => router.push("/")}>
+        <Button size="lg" className="w-full" onClick={() => router.push("/login")}>
           Go to log in
         </Button>
       </div>
@@ -101,7 +101,7 @@ export function StudentForgotPasswordForm() {
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         Remembered it after all?{" "}
-        <Link href="/" className="font-semibold text-primary hover:underline">
+        <Link href="/login" className="font-semibold text-primary hover:underline">
           Back to log in
         </Link>
       </p>

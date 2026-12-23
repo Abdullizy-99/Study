@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LogOut } from "lucide-react";
+import { logoutStudent } from "@/app/student/actions";
 import { AccountSecurityCard } from "@/components/account-security-card";
 import { ChangePasswordForm } from "@/components/change-password-form";
 import { PageHeading } from "@/components/page-heading";
 import { PracticeHeader } from "@/components/practice-header";
 import { RecoveryCardDownload } from "@/components/recovery-card-download";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatSerial, recentLoginEvents } from "@/lib/student-auth";
 import { requireStudent } from "@/lib/practice-gate";
@@ -54,6 +56,20 @@ export default async function SettingsPage() {
             <CardContent className="p-6 sm:p-8">
               <h2 className="mb-4 text-lg font-bold">Security</h2>
               <AccountSecurityCard events={events} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6 sm:p-8">
+              <div>
+                <h2 className="text-lg font-bold">Log out</h2>
+                <p className="text-sm text-muted-foreground">Signs out this device only.</p>
+              </div>
+              <form action={logoutStudent}>
+                <Button type="submit" variant="outline">
+                  <LogOut /> Log out
+                </Button>
+              </form>
             </CardContent>
           </Card>
         </div>
